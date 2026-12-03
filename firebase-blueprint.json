@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Marks a UID as a Super Admin granted elevated privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "UID of the granted admin" },
+        "email": { "type": "string", "description": "Email of the granted admin" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "AdminSecurityConfig": {
+      "title": "AdminSecurityConfig",
+      "description": "Hashed secondary passcode configuration for Super Admin Dashboard lock.",
+      "type": "object",
+      "properties": {
+        "pinHash": { "type": "string", "description": "SHA-256 salted hash of admin passcode" },
+        "salt": { "type": "string", "description": "Random salt hex string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pinHash", "salt", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered user profile with role, block status, and reading preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User full name" },
+        "email": { "type": "string", "description": "User email address" },
+        "role": { "type": "string", "enum": ["super_admin", "student", "general"] },
+        "blocked": { "type": "boolean", "description": "Whether account is blocked by admin" },
+        "preferredCity": { "type": "string" },
+        "preferredLanguage": { "type": "string", "enum": ["ur", "ar", "en"] },
+        "duroodCount": { "type": "integer" },
+        "lastReadSurah": { "type": "integer" },
+        "lastReadAyah": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "role", "blocked", "createdAt", "updatedAt"]
+    },
+    "QuranBookmark": {
+      "title": "QuranBookmark",
+      "description": "User-saved Quran ayah bookmark.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "surahNumber": { "type": "integer" },
+        "ayahNumber": { "type": "integer" },
+        "surahNameArabic": { "type": "string" },
+        "surahNameUrdu": { "type": "string" },
+        "ayahText": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "surahNumber", "ayahNumber", "surahNameArabic", "surahNameUrdu", "ayahText", "createdAt", "updatedAt"]
+    },
+    "TasbeehLog": {
+      "title": "TasbeehLog",
+      "description": "User digital tasbeeh counter progress and target.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "titleUrdu": { "type": "string" },
+        "arabicPhrase": { "type": "string" },
+        "count": { "type": "integer" },
+        "target": { "type": "integer" },
+        "totalAllTime": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "titleUrdu", "arabicPhrase", "count", "target", "totalAllTime", "createdAt", "updatedAt"]
+    },
+    "LibrarySection": {
+      "title": "LibrarySection",
+      "description": "One of the 9 Islamic Library sections managed exclusively by Super Admin.",
+      "type": "object",
+      "properties": {
+        "orderIndex": { "type": "integer" },
+        "titleUrdu": { "type": "string" },
+        "titleArabic": { "type": "string" },
+        "titleEnglish": { "type": "string" },
+        "descriptionUrdu": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderIndex", "titleUrdu", "titleArabic", "titleEnglish", "descriptionUrdu", "published", "createdAt", "updatedAt"]
+    },
+    "LibraryBook": {
+      "title": "LibraryBook",
+      "description": "Islamic book entry belonging to one of the 9 library sections.",
+      "type": "object",
+      "properties": {
+        "sectionId": { "type": "string" },
+        "titleUrdu": { "type": "string" },
+        "authorUrdu": { "type": "string" },
+        "descriptionUrdu": { "type": "string" },
+        "categoryTag": { "type": "string" },
+        "coverBase64": { "type": "string" },
+        "pdfUrl": { "type": "string" },
+        "hasEmbeddedPdf": { "type": "boolean" },
+        "chunkCount": { "type": "integer" },
+        "fileSizeBytes": { "type": "integer" },
+        "downloadCount": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sectionId", "titleUrdu", "authorUrdu", "descriptionUrdu", "categoryTag", "hasEmbeddedPdf", "chunkCount", "fileSizeBytes", "downloadCount", "published", "createdAt", "updatedAt"]
+    },
+    "BookChunk": {
+      "title": "BookChunk",
+      "description": "Base64-encoded PDF chunk for uploaded library books.",
+      "type": "object",
+      "properties": {
+        "bookId": { "type": "string" },
+        "chunkIndex": { "type": "integer" },
+        "dataBase64": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookId", "chunkIndex", "dataBase64", "published", "createdAt"]
+    },
+    "MasnoonDua": {
+      "title": "MasnoonDua",
+      "description": "Daily Masnoon Dua with Arabic text, Urdu translation, reference, and method.",
+      "type": "object",
+      "properties": {
+        "titleUrdu": { "type": "string" },
+        "titleEnglish": { "type": "string" },
+        "arabicText": { "type": "string" },
+        "urduTranslation": { "type": "string" },
+        "reference": { "type": "string" },
+        "methodUrdu": { "type": "string" },
+        "category": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleUrdu", "arabicText", "urduTranslation", "reference", "methodUrdu", "category", "published", "createdAt", "updatedAt"]
+    },
+    "TasbeehPreset": {
+      "title": "TasbeehPreset",
+      "description": "Admin-managed Masnoon Azkar and Tasbeehat presets.",
+      "type": "object",
+      "properties": {
+        "titleUrdu": { "type": "string" },
+        "arabicPhrase": { "type": "string" },
+        "urduTranslation": { "type": "string" },
+        "defaultTarget": { "type": "integer" },
+        "category": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleUrdu", "arabicPhrase", "urduTranslation", "defaultTarget", "category", "published", "createdAt", "updatedAt"]
+    },
+    "IslamicArticle": {
+      "title": "IslamicArticle",
+      "description": "Islamic educational article or Quran/Sunnah note published by Admin.",
+      "type": "object",
+      "properties": {
+        "titleUrdu": { "type": "string" },
+        "summaryUrdu": { "type": "string" },
+        "bodyUrdu": { "type": "string" },
+        "authorName": { "type": "string" },
+        "category": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleUrdu", "summaryUrdu", "bodyUrdu", "authorName", "category", "published", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Notification or announcement broadcast by Super Admin.",
+      "type": "object",
+      "properties": {
+        "titleUrdu": { "type": "string" },
+        "messageUrdu": { "type": "string" },
+        "type": { "type": "string", "enum": ["book", "dua", "article", "prayer", "general"] },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleUrdu", "messageUrdu", "type", "published", "createdAt", "updatedAt"]
+    },
+    "HomeConfig": {
+      "title": "HomeConfig",
+      "description": "Admin-editable home page banner, notice, and feature toggles.",
+      "type": "object",
+      "properties": {
+        "bannerTitleUrdu": { "type": "string" },
+        "bannerSubtitleUrdu": { "type": "string" },
+        "featuredNoticeUrdu": { "type": "string" },
+        "ramadanModeEnabled": { "type": "boolean" },
+        "fridayReminderEnabled": { "type": "boolean" },
+        "defaultCity": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bannerTitleUrdu", "bannerSubtitleUrdu", "featuredNoticeUrdu", "ramadanModeEnabled", "fridayReminderEnabled", "defaultCity", "published", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Super Admin role markers"
+    },
+    "/admin_security/{docId}": {
+      "schema": { "$ref": "#/entities/AdminSecurityConfig" },
+      "description": "Super Admin secondary passcode hash storage"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User accounts, roles, block status, and preferences"
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/QuranBookmark" },
+      "description": "User Quran bookmarks"
+    },
+    "/users/{userId}/tasbeeh_logs/{tasbeehId}": {
+      "schema": { "$ref": "#/entities/TasbeehLog" },
+      "description": "User digital tasbeeh progress"
+    },
+    "/library_sections/{sectionId}": {
+      "schema": { "$ref": "#/entities/LibrarySection" },
+      "description": "The 9 Islamic Library sections"
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/LibraryBook" },
+      "description": "Islamic library books"
+    },
+    "/books/{bookId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/BookChunk" },
+      "description": "Chunked PDF binary payloads for uploaded books"
+    },
+    "/duas/{duaId}": {
+      "schema": { "$ref": "#/entities/MasnoonDua" },
+      "description": "Daily Masnoon Duas"
+    },
+    "/tasbeeh_presets/{presetId}": {
+      "schema": { "$ref": "#/entities/TasbeehPreset" },
+      "description": "Admin-managed Tasbeehat and Azkar presets"
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/IslamicArticle" },
+      "description": "Islamic articles and Quran/Sunnah knowledge"
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Notices, announcements, and alerts"
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/HomeConfig" },
+      "description": "Home screen configuration managed by Super Admin"
+    }
+  }
+}

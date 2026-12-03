@@ -1,0 +1,6 @@
+{
+  "name": "جامعہ اسلامی لائبریری",
+  "description": "Jamia Islamic Digital Library — Prayer times, Quran with Kanz-ul-Iman translation, 9-section Islamic library, Masnoon Duas, Tasbeehat, and Super Admin Dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

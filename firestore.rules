@@ -1,0 +1,404 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isVerifiedBootstrapAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'nawabsagheerabbasin8@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedBootstrapAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isNotBlocked() {
+      return isSignedIn() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.blocked != true
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidAdminMarker(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAdminSecurityConfig(data) {
+      return data.pinHash is string && data.pinHash.size() >= 32 && data.pinHash.size() <= 128 &&
+        data.salt is string && data.salt.size() >= 8 && data.salt.size() <= 64 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.role in ['super_admin', 'student', 'general'] &&
+        data.blocked is bool &&
+        (!('preferredCity' in data) || (data.preferredCity is string && data.preferredCity.size() >= 1 && data.preferredCity.size() <= 60)) &&
+        (!('preferredLanguage' in data) || (data.preferredLanguage in ['ur', 'ar', 'en'])) &&
+        (!('duroodCount' in data) || (data.duroodCount is int && data.duroodCount >= 0 && data.duroodCount <= 100000000)) &&
+        (!('lastReadSurah' in data) || (data.lastReadSurah is int && data.lastReadSurah >= 1 && data.lastReadSurah <= 114)) &&
+        (!('lastReadAyah' in data) || (data.lastReadAyah is int && data.lastReadAyah >= 1 && data.lastReadAyah <= 286)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQuranBookmark(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.surahNumber is int && data.surahNumber >= 1 && data.surahNumber <= 114 &&
+        data.ayahNumber is int && data.ayahNumber >= 1 && data.ayahNumber <= 286 &&
+        data.surahNameArabic is string && data.surahNameArabic.size() >= 1 && data.surahNameArabic.size() <= 100 &&
+        data.surahNameUrdu is string && data.surahNameUrdu.size() >= 1 && data.surahNameUrdu.size() <= 100 &&
+        data.ayahText is string && data.ayahText.size() >= 1 && data.ayahText.size() <= 2000 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTasbeehLog(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.titleUrdu is string && data.titleUrdu.size() >= 1 && data.titleUrdu.size() <= 120 &&
+        data.arabicPhrase is string && data.arabicPhrase.size() >= 1 && data.arabicPhrase.size() <= 500 &&
+        data.count is int && data.count >= 0 && data.count <= 1000000 &&
+        data.target is int && data.target >= 1 && data.target <= 1000000 &&
+        data.totalAllTime is int && data.totalAllTime >= 0 && data.totalAllTime <= 100000000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLibrarySection(data) {
+      return data.orderIndex is int && data.orderIndex >= 1 && data.orderIndex <= 9 &&
+        data.titleUrdu is string && data.titleUrdu.size() >= 1 && data.titleUrdu.size() <= 120 &&
+        data.titleArabic is string && data.titleArabic.size() >= 1 && data.titleArabic.size() <= 120 &&
+        data.titleEnglish is string && data.titleEnglish.size() >= 1 && data.titleEnglish.size() <= 120 &&
+        data.descriptionUrdu is string && data.descriptionUrdu.size() <= 500 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLibraryBook(data) {
+      return isValidId(data.sectionId) &&
+        data.titleUrdu is string && data.titleUrdu.size() >= 1 && data.titleUrdu.size() <= 150 &&
+        data.authorUrdu is string && data.authorUrdu.size() >= 1 && data.authorUrdu.size() <= 120 &&
+        data.descriptionUrdu is string && data.descriptionUrdu.size() <= 2000 &&
+        data.categoryTag is string && data.categoryTag.size() >= 1 && data.categoryTag.size() <= 80 &&
+        (!('coverBase64' in data) || (data.coverBase64 is string && data.coverBase64.size() <= 350000)) &&
+        (!('pdfUrl' in data) || (data.pdfUrl is string && data.pdfUrl.size() <= 1000)) &&
+        data.hasEmbeddedPdf is bool &&
+        data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 40 &&
+        data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 20000000 &&
+        data.downloadCount is int && data.downloadCount >= 0 && data.downloadCount <= 100000000 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookChunk(data) {
+      return isValidId(data.bookId) &&
+        data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 40 &&
+        data.dataBase64 is string && data.dataBase64.size() >= 1 && data.dataBase64.size() <= 750000 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMasnoonDua(data) {
+      return data.titleUrdu is string && data.titleUrdu.size() >= 1 && data.titleUrdu.size() <= 150 &&
+        (!('titleEnglish' in data) || (data.titleEnglish is string && data.titleEnglish.size() <= 150)) &&
+        data.arabicText is string && data.arabicText.size() >= 1 && data.arabicText.size() <= 2500 &&
+        data.urduTranslation is string && data.urduTranslation.size() >= 1 && data.urduTranslation.size() <= 2500 &&
+        data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 300 &&
+        data.methodUrdu is string && data.methodUrdu.size() >= 1 && data.methodUrdu.size() <= 1000 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTasbeehPreset(data) {
+      return data.titleUrdu is string && data.titleUrdu.size() >= 1 && data.titleUrdu.size() <= 120 &&
+        data.arabicPhrase is string && data.arabicPhrase.size() >= 1 && data.arabicPhrase.size() <= 500 &&
+        data.urduTranslation is string && data.urduTranslation.size() >= 1 && data.urduTranslation.size() <= 500 &&
+        data.defaultTarget is int && data.defaultTarget >= 1 && data.defaultTarget <= 100000 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidIslamicArticle(data) {
+      return data.titleUrdu is string && data.titleUrdu.size() >= 1 && data.titleUrdu.size() <= 200 &&
+        data.summaryUrdu is string && data.summaryUrdu.size() >= 1 && data.summaryUrdu.size() <= 500 &&
+        data.bodyUrdu is string && data.bodyUrdu.size() >= 1 && data.bodyUrdu.size() <= 20000 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.titleUrdu is string && data.titleUrdu.size() >= 1 && data.titleUrdu.size() <= 150 &&
+        data.messageUrdu is string && data.messageUrdu.size() >= 1 && data.messageUrdu.size() <= 1500 &&
+        data.type in ['book', 'dua', 'article', 'prayer', 'general'] &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHomeConfig(data) {
+      return data.bannerTitleUrdu is string && data.bannerTitleUrdu.size() >= 1 && data.bannerTitleUrdu.size() <= 150 &&
+        data.bannerSubtitleUrdu is string && data.bannerSubtitleUrdu.size() >= 1 && data.bannerSubtitleUrdu.size() <= 300 &&
+        data.featuredNoticeUrdu is string && data.featuredNoticeUrdu.size() <= 500 &&
+        data.ramadanModeEnabled is bool &&
+        data.fridayReminderEnabled is bool &&
+        data.defaultCity is string && data.defaultCity.size() >= 1 && data.defaultCity.size() <= 60 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isSignedIn() && (request.auth.uid == adminUid || isAdmin()));
+      allow list: if isVerifiedBootstrapAdmin();
+      allow create: if isValidId(adminUid) && isAdmin() &&
+        incoming().keys().hasAll(['uid', 'email', 'createdAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        incoming().uid == adminUid &&
+        isValidAdminMarker(incoming());
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    match /admin_security/{docId} {
+      allow get: if isValidId(docId) && isAdmin();
+      allow list: if isVerifiedBootstrapAdmin();
+      allow create: if isValidId(docId) && isAdmin() &&
+        incoming().keys().hasAll(['pinHash', 'salt', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['pinHash', 'salt', 'createdAt', 'updatedAt']) &&
+        isValidAdminSecurityConfig(incoming());
+      allow update: if isValidId(docId) && isAdmin() &&
+        isValidAdminSecurityConfig(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['pinHash', 'salt', 'updatedAt']);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isVerifiedBootstrapAdmin();
+
+      allow create: if isValidId(userId) && isSignedIn() &&
+        incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'blocked', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'blocked', 'preferredCity', 'preferredLanguage', 'duroodCount', 'lastReadSurah', 'lastReadAyah', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming()) &&
+        (
+          (isAdmin() && incoming().userId == userId) ||
+          (request.auth.uid == userId &&
+            incoming().userId == request.auth.uid &&
+            incoming().blocked == false &&
+            (incoming().role in ['student', 'general'] || isVerifiedBootstrapAdmin()))
+        );
+
+      allow update: if isValidId(userId) && isSignedIn() &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (request.auth.uid == userId &&
+            existing().blocked == false &&
+            incoming().role == existing().role &&
+            incoming().blocked == existing().blocked &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'preferredCity', 'preferredLanguage', 'duroodCount',
+              'lastReadSurah', 'lastReadAyah', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && isSignedIn() && request.auth.uid == userId;
+        allow list: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+        allow create: if isValidId(userId) && isValidId(bookmarkId) && isSignedIn() &&
+          request.auth.uid == userId && isNotBlocked() &&
+          incoming().keys().hasAll(['userId', 'surahNumber', 'ayahNumber', 'surahNameArabic', 'surahNameUrdu', 'ayahText', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'surahNumber', 'ayahNumber', 'surahNameArabic', 'surahNameUrdu', 'ayahText', 'note', 'createdAt', 'updatedAt']) &&
+          isValidQuranBookmark(incoming());
+        allow update: if isValidId(userId) && isValidId(bookmarkId) && isSignedIn() &&
+          request.auth.uid == userId && isNotBlocked() &&
+          isValidQuranBookmark(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && isSignedIn() && request.auth.uid == userId;
+      }
+
+      match /tasbeeh_logs/{tasbeehId} {
+        allow get: if isValidId(userId) && isValidId(tasbeehId) && isSignedIn() && request.auth.uid == userId;
+        allow list: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+        allow create: if isValidId(userId) && isValidId(tasbeehId) && isSignedIn() &&
+          request.auth.uid == userId && isNotBlocked() &&
+          incoming().keys().hasAll(['userId', 'titleUrdu', 'arabicPhrase', 'count', 'target', 'totalAllTime', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'titleUrdu', 'arabicPhrase', 'count', 'target', 'totalAllTime', 'createdAt', 'updatedAt']) &&
+          isValidTasbeehLog(incoming());
+        allow update: if isValidId(userId) && isValidId(tasbeehId) && isSignedIn() &&
+          request.auth.uid == userId && isNotBlocked() &&
+          isValidTasbeehLog(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['count', 'target', 'totalAllTime', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(tasbeehId) && isSignedIn() && request.auth.uid == userId;
+      }
+    }
+
+    match /library_sections/{sectionId} {
+      allow get: if isValidId(sectionId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if (isSignedIn() && resource.data.published == true) || isVerifiedBootstrapAdmin();
+      allow create: if isValidId(sectionId) && isAdmin() &&
+        incoming().keys().hasAll(['orderIndex', 'titleUrdu', 'titleArabic', 'titleEnglish', 'descriptionUrdu', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['orderIndex', 'titleUrdu', 'titleArabic', 'titleEnglish', 'descriptionUrdu', 'published', 'createdAt', 'updatedAt']) &&
+        isValidLibrarySection(incoming());
+      allow update: if isValidId(sectionId) && isAdmin() &&
+        isValidLibrarySection(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['orderIndex', 'titleUrdu', 'titleArabic', 'titleEnglish', 'descriptionUrdu', 'published', 'updatedAt']);
+      allow delete: if isValidId(sectionId) && isAdmin();
+    }
+
+    match /books/{bookId} {
+      allow get: if isValidId(bookId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if (isSignedIn() && resource.data.published == true) || isVerifiedBootstrapAdmin();
+      allow create: if isValidId(bookId) && isAdmin() &&
+        exists(/databases/$(database)/documents/library_sections/$(incoming().sectionId)) &&
+        incoming().keys().hasAll(['sectionId', 'titleUrdu', 'authorUrdu', 'descriptionUrdu', 'categoryTag', 'hasEmbeddedPdf', 'chunkCount', 'fileSizeBytes', 'downloadCount', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['sectionId', 'titleUrdu', 'authorUrdu', 'descriptionUrdu', 'categoryTag', 'coverBase64', 'pdfUrl', 'hasEmbeddedPdf', 'chunkCount', 'fileSizeBytes', 'downloadCount', 'published', 'createdAt', 'updatedAt']) &&
+        isValidLibraryBook(incoming());
+      allow update: if isValidId(bookId) && isSignedIn() &&
+        isValidLibraryBook(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sectionId', 'titleUrdu', 'authorUrdu', 'descriptionUrdu', 'categoryTag',
+            'coverBase64', 'pdfUrl', 'hasEmbeddedPdf', 'chunkCount', 'fileSizeBytes',
+            'downloadCount', 'published', 'updatedAt'
+          ])) ||
+          (isNotBlocked() &&
+            existing().published == true &&
+            incoming().downloadCount == existing().downloadCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount', 'updatedAt']))
+        );
+      allow delete: if isValidId(bookId) && isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(bookId) && isValidId(chunkId) && isSignedIn() && (existing().published == true || isAdmin());
+        allow list: if isValidId(bookId) && ((isSignedIn() && resource.data.published == true) || isVerifiedBootstrapAdmin());
+        allow create: if isValidId(bookId) && isValidId(chunkId) && isAdmin() &&
+          incoming().bookId == bookId &&
+          incoming().keys().hasAll(['bookId', 'chunkIndex', 'dataBase64', 'published', 'createdAt']) &&
+          incoming().keys().hasOnly(['bookId', 'chunkIndex', 'dataBase64', 'published', 'createdAt']) &&
+          isValidBookChunk(incoming());
+        allow update: if false;
+        allow delete: if isValidId(bookId) && isValidId(chunkId) && isAdmin();
+      }
+    }
+
+    match /duas/{duaId} {
+      allow get: if isValidId(duaId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if (isSignedIn() && resource.data.published == true) || isVerifiedBootstrapAdmin();
+      allow create: if isValidId(duaId) && isAdmin() &&
+        incoming().keys().hasAll(['titleUrdu', 'arabicText', 'urduTranslation', 'reference', 'methodUrdu', 'category', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['titleUrdu', 'titleEnglish', 'arabicText', 'urduTranslation', 'reference', 'methodUrdu', 'category', 'published', 'createdAt', 'updatedAt']) &&
+        isValidMasnoonDua(incoming());
+      allow update: if isValidId(duaId) && isAdmin() &&
+        isValidMasnoonDua(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['titleUrdu', 'titleEnglish', 'arabicText', 'urduTranslation', 'reference', 'methodUrdu', 'category', 'published', 'updatedAt']);
+      allow delete: if isValidId(duaId) && isAdmin();
+    }
+
+    match /tasbeeh_presets/{presetId} {
+      allow get: if isValidId(presetId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if (isSignedIn() && resource.data.published == true) || isVerifiedBootstrapAdmin();
+      allow create: if isValidId(presetId) && isAdmin() &&
+        incoming().keys().hasAll(['titleUrdu', 'arabicPhrase', 'urduTranslation', 'defaultTarget', 'category', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['titleUrdu', 'arabicPhrase', 'urduTranslation', 'defaultTarget', 'category', 'published', 'createdAt', 'updatedAt']) &&
+        isValidTasbeehPreset(incoming());
+      allow update: if isValidId(presetId) && isAdmin() &&
+        isValidTasbeehPreset(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['titleUrdu', 'arabicPhrase', 'urduTranslation', 'defaultTarget', 'category', 'published', 'updatedAt']);
+      allow delete: if isValidId(presetId) && isAdmin();
+    }
+
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if (isSignedIn() && resource.data.published == true) || isVerifiedBootstrapAdmin();
+      allow create: if isValidId(articleId) && isAdmin() &&
+        incoming().keys().hasAll(['titleUrdu', 'summaryUrdu', 'bodyUrdu', 'authorName', 'category', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['titleUrdu', 'summaryUrdu', 'bodyUrdu', 'authorName', 'category', 'published', 'createdAt', 'updatedAt']) &&
+        isValidIslamicArticle(incoming());
+      allow update: if isValidId(articleId) && isAdmin() &&
+        isValidIslamicArticle(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['titleUrdu', 'summaryUrdu', 'bodyUrdu', 'authorName', 'category', 'published', 'updatedAt']);
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if (isSignedIn() && resource.data.published == true) || isVerifiedBootstrapAdmin();
+      allow create: if isValidId(announcementId) && isAdmin() &&
+        incoming().keys().hasAll(['titleUrdu', 'messageUrdu', 'type', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['titleUrdu', 'messageUrdu', 'type', 'published', 'createdAt', 'updatedAt']) &&
+        isValidAnnouncement(incoming());
+      allow update: if isValidId(announcementId) && isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['titleUrdu', 'messageUrdu', 'type', 'published', 'updatedAt']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if (isSignedIn() && resource.data.published == true) || isVerifiedBootstrapAdmin();
+      allow create: if isValidId(settingId) && isAdmin() &&
+        incoming().keys().hasAll(['bannerTitleUrdu', 'bannerSubtitleUrdu', 'featuredNoticeUrdu', 'ramadanModeEnabled', 'fridayReminderEnabled', 'defaultCity', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['bannerTitleUrdu', 'bannerSubtitleUrdu', 'featuredNoticeUrdu', 'ramadanModeEnabled', 'fridayReminderEnabled', 'defaultCity', 'published', 'createdAt', 'updatedAt']) &&
+        isValidHomeConfig(incoming());
+      allow update: if isValidId(settingId) && isAdmin() &&
+        isValidHomeConfig(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['bannerTitleUrdu', 'bannerSubtitleUrdu', 'featuredNoticeUrdu', 'ramadanModeEnabled', 'fridayReminderEnabled', 'defaultCity', 'published', 'updatedAt']);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+  }
+}
